@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>STT Pronunciation Checker - Unit 8</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            color: #333;
+            text-align: center;
+            padding: 30px;
+        }
+        h1 { color: #2c3e50; }
+        .instructions { font-size: 18px; color: #555; margin-bottom: 20px; }
+        
+        .word-container {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+        .word-btn {
+            background-color: #fff;
+            border: 2px solid #3498db;
+            color: #3498db;
+            padding: 12px 25px;
+            font-size: 18px;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .word-btn:hover { background-color: #ebf5fb; }
+        .word-btn.active {
+            background-color: #3498db;
+            color: #fff;
+            box-shadow: 0 4px 6px rgba(52, 152, 219, 0.3);
+        }
+
+        .mic-section { margin-top: 20px; }
+        #mic-btn {
+            background-color: #e74c3c;
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 20px;
+            font-weight: bold;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(231, 76, 60, 0.3);
+            transition: background-color 0.3s;
+        }
+        #mic-btn:active { transform: scale(0.98); }
+        #mic-btn.listening {
+            background-color: #f1c40f;
+            box-shadow: 0 4px 6px rgba(241, 196, 15, 0.3);
+            animation: pulse 1.5s infinite;
+        }
+
+        .result-section {
+            margin-top: 30px;
+            background: #fff;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            display: inline-block;
+            min-width: 50%;
+        }
+        #transcript-display { font-size: 24px; font-weight: bold; color: #7f8c8d; min-height: 35px; }
+        #feedback { font-size: 28px; font-weight: bold; margin-top: 15px; min-height: 40px; }
+        
+        .correct { color: #2ecc71; }
+        .incorrect { color: #e74c3c; }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Unit 8: Shopping - Pronunciation Practice</h1>
+    <p class="instructions">1. Select a word below.<br>2. Click the microphone and read it aloud clearly.</p>
+
+    <div class="word-container" id="word-list">
+        <!-- JS will inject buttons here -->
+    </div>
+
+    <div class="mic-section">
+        <button id="mic-btn">🎙️ Start Speaking</button>
+    </div>
+
+    <div class="result-section">
+        <p>You said:</p>
+        <div id="transcript-display">...</div>
+        <div id="feedback"></div>
+    </div>
+
+    <script>
+        // Target Vocabulary
+        const words = ["groceries", "mall", "order", "price", "discount", "eco-friendly"];
+        let currentTargetWord = words[0];
+
+        // Setup UI Buttons
+        const wordListDiv = document.getElementById('word-list');
+        const transcriptDisplay = document.getElementById('transcript-display');
+        const feedbackDiv = document.getElementById('feedback');
+        const micBtn = document.getElementById('mic-btn');
+
+        function renderButtons() {
+            wordListDiv.innerHTML = '';
+            words.forEach(word => {
+                const btn = document.createElement('button');
+                btn.className = 'word-btn' + (word === currentTargetWord ? ' active' : '');
+                btn.innerText = word;
+                btn.onclick = () => {
+                    currentTargetWord = word;
+                    resetUI();
+                    renderButtons();
+                };
+                wordListDiv.appendChild(btn);
+            });
+        }
+
+        function resetUI() {
+            transcriptDisplay.innerText = '...';
+            transcriptDisplay.style.color = '#7f8c8d';
+            feedbackDiv.innerText = '';
+        }
+
+        renderButtons();
+
+        // Check Browser Compatibility
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        
+        if (!SpeechRecognition) {
+            alert("Error: Your browser does not support Speech Recognition. Please use Google Chrome on a laptop/Android.");
+            micBtn.disabled = true;
+            micBtn.innerText = "❌ Browser Not Supported";
+            micBtn.style.backgroundColor = "#95a5a6";
+        } else {
+            const recognition = new SpeechRecognition();
+            recognition.lang = 'en-US'; 
+            recognition.interimResults = false;
+            recognition.maxAlternatives = 1;
+
+            micBtn.onclick = () => {
+                try {
+                    recognition.start();
+                    micBtn.classList.add('listening');
+                    micBtn.innerText = "Listening... Speak now!";
+                    resetUI();
+                } catch (e) {
+                    console.log("Recognition is already running.");
+                }
+            };
+
+            recognition.onspeechend = () => {
+                recognition.stop();
+                micBtn.classList.remove('listening');
+                micBtn.innerText = "🎙️ Start Speaking";
+            };
+
+            recognition.onresult = (event) => {
+                const transcript = event.results[0][0].transcript;
+                transcriptDisplay.innerText = `"${transcript}"`;
+
+                // Logic to compare text (ignoring spaces, hyphens, and case)
+                const cleanTranscript = transcript.toLowerCase().replace(/[-\s.,?!]/g, '');
+                const cleanTarget = currentTargetWord.toLowerCase().replace(/[-\s.,?!]/g, '');
+
+                if (cleanTranscript.includes(cleanTarget)) {
+                    transcriptDisplay.style.color = "#2ecc71";
+                    feedbackDiv.innerText = "✅ Excellent!";
+                    feedbackDiv.className = "correct";
+                } else {
+                    transcriptDisplay.style.color = "#e74c3c";
+                    feedbackDiv.innerText = "❌ Try again!";
+                    feedbackDiv.className = "incorrect";
+                }
+            };
+
+            recognition.onerror = (event) => {
+                micBtn.classList.remove('listening');
+                micBtn.innerText = "🎙️ Start Speaking";
+                feedbackDiv.innerText = `Error: ${event.error}. Please check your microphone permissions.`;
+                feedbackDiv.className = "incorrect";
+            };
+        }
+    </script>
+</body>
+</html>
